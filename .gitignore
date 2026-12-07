@@ -1,0 +1,12 @@
+# data, images and reports (large / internal)
+image_cache/
+fetch_work/
+*.html
+*.xlsx
+*.csv
+*.pptx
+*.VG2
+*.spfsql
+*.png
+*.jpg
+__pycache__/
