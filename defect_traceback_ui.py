@@ -19,7 +19,7 @@ from tkinter import filedialog, messagebox, ttk
 
 PROJECT_DIR = Path(__file__).resolve().parent
 SCRIPT_PATH = PROJECT_DIR / "defect_traceback.py"
-DEFAULT_VISUAL_ID = "D6WW955600003"
+DEFAULT_VISUAL_ID = "D6C58C6800165"
 DEFAULT_OPS = "7597,7664,7665,7666,7667"
 
 

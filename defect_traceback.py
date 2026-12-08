@@ -343,7 +343,8 @@ def main():
             img_path[(op, side)] = ps[0] if ps else None
 
     half = a.box_px // 2
-    rotated = bool(set(sessions[DEFECT_OP]["PRODUCT_NAME"].astype(str).str.strip()) & ROTATED_1003_PRODUCTS)
+    norm = lambda s: " ".join(str(s).upper().split())
+    rotated = bool({norm(p) for p in sessions[DEFECT_OP]["PRODUCT_NAME"]} & {norm(p) for p in ROTATED_1003_PRODUCTS})
     if rotated:
         print("1003 image rotated for this product: transforming coordinates for other operations")
     crops = {}
