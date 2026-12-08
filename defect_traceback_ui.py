@@ -1,5 +1,7 @@
 """Desktop UI for the DVI Defect Trace Back tool.
 
+Author: Kuo, Chun-Te Daniel <chun-te.daniel.kuo@intel.com>
+
 Run with ``python defect_traceback_ui.py`` from the project directory.
 """
 
@@ -21,6 +23,8 @@ PROJECT_DIR = Path(__file__).resolve().parent
 SCRIPT_PATH = PROJECT_DIR / "defect_traceback.py"
 DEFAULT_VISUAL_ID = "D6C58C6800165"
 DEFAULT_OPS = "7597,7664,7665,7666,7667"
+AUTHOR = "Kuo, Chun-Te Daniel"
+AUTHOR_EMAIL = "chun-te.daniel.kuo@intel.com"
 
 
 class DefectTracebackUI:
@@ -93,6 +97,13 @@ class DefectTracebackUI:
             bg="#123b63",
             fg="#d7e6f4",
         ).pack(anchor="w", pady=(4, 0))
+        tk.Label(
+            header,
+            text=f"Created by {AUTHOR} <{AUTHOR_EMAIL}>",
+            font=("Segoe UI", 9),
+            bg="#123b63",
+            fg="#a9c4de",
+        ).pack(anchor="w", pady=(2, 0))
 
         content = ttk.Frame(self.root, padding=(22, 16, 22, 14))
         content.grid(row=1, column=0, sticky="nsew")
@@ -156,7 +167,8 @@ class DefectTracebackUI:
         self.input_controls.append(format_box)
         ttk.Label(
             locations,
-            text="Images are copied to the local image_cache folder; source share files are not modified.",
+            text="Images are copied to the local image_cache folder; source share files are not modified. "
+            "1003 rotation is detected automatically (no flip needed).",
             style="Muted.TLabel",
         ).grid(row=3, column=1, sticky="w", pady=(6, 0))
 
