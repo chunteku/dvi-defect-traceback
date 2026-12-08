@@ -40,14 +40,26 @@ DEFECT_OP = 1003
 TRACE_OPS = [7597, 7664, 7665, 7666, 7667]
 NODE = "ATD.ARIES"
 
+# Products whose 1003 image is rotated 90 deg clockwise vs. the other operations (add product families here).
+ROTATED_1003_PRODUCTS = {"574AAH6V A AE 4"}
+
+
+def to_other_op(x, y):
+    """1003 (x, y) -> same spot in the un-rotated operations (centre origin, +Y up)."""
+    return -y, x
+
 # Query only the columns and operations used by this report.
 DVI_SQL = """
-SELECT DISTINCT z0.obj_s_id AS obj_s_id, z0.lot AS lot, z0.operation AS operation,
- To_Char(z0.processing_end_time,'yyyy-mm-dd hh24:mi:ss') AS process_end_date,
- z0.product_name AS product_name, z0.tool_entity AS tool_entity,
- z3.visual_id AS visual_id, z3.unit_disposition AS unit_disposition,
- z8.side AS dr_side, z8.code AS dr_code,
- CASE WHEN z9.image_id IS NOT NULL THEN '\\\\' || z0.image_filer_address || '\\' || z0.image_relative_path || z9.image_name ELSE '' END AS image_full_path,
+SELECT DISTINCT
+    z0.obj_s_id AS obj_s_id
+    , z0.lot AS lot
+    , z0.operation AS operation
+    , To_Char(z0.processing_end_time,'yyyy-mm-dd hh24:mi:ss') AS process_end_date
+    , z0.product_name AS product_name, z0.tool_entity AS tool_entity
+    , z3.visual_id AS visual_id, z3.unit_disposition AS unit_disposition
+    , z8.side AS dr_side
+    , z8.code AS dr_code
+, CASE WHEN z9.image_id IS NOT NULL THEN '\\\\' || z0.image_filer_address || '\\' || z0.image_relative_path || z9.image_name ELSE '' END AS image_full_path,
  z5.position_x AS m_position_x, z5.position_y AS m_position_y,
  z4.component_nominal_x AS component_nominal_x, z4.component_nominal_y AS component_nominal_y
 FROM AV_DVI_SESSION z0
@@ -131,6 +143,10 @@ def load(path, visual_id):
     sheet = sheet[sheet["VISUAL_ID"].astype(str) == visual_id].copy()
     if sheet.empty:
         sys.exit(f"VISUAL_ID {visual_id} not found in {path}")
+    # Oracle returns all-NULL columns as object dtype (None); make them numeric so they can fill float columns
+    for col in ("M_POSITION_X", "M_POSITION_Y", "COMPONENT_NOMINAL_X", "COMPONENT_NOMINAL_Y"):
+        if col in sheet.columns:
+            sheet[col] = pd.to_numeric(sheet[col], errors="coerce")
     # component-level defects (e.g. MI04 passive missing) have no measurement position: use the component location
     if {"COMPONENT_NOMINAL_X", "COMPONENT_NOMINAL_Y"} <= set(sheet.columns):
         miss = sheet["M_POSITION_X"].isna() | sheet["M_POSITION_Y"].isna()
@@ -327,6 +343,9 @@ def main():
             img_path[(op, side)] = ps[0] if ps else None
 
     half = a.box_px // 2
+    rotated = bool(set(sessions[DEFECT_OP]["PRODUCT_NAME"].astype(str).str.strip()) & ROTATED_1003_PRODUCTS)
+    if rotated:
+        print("1003 image rotated for this product: transforming coordinates for other operations")
     crops = {}
     for (op, side), path in img_path.items():
         if not path:
@@ -347,7 +366,10 @@ def main():
                     continue
                 c = img.convert("RGB")  # no coordinates: show the whole 1003 image only
             else:
-                c = crop(img, r["x"], r["y"], half, a.um_per_px, a.flip_x, a.flip_y, not a.no_mark)
+                x, y = r["x"], r["y"]
+                if rotated and op != DEFECT_OP:
+                    x, y = to_other_op(x, y)
+                c = crop(img, x, y, half, a.um_per_px, a.flip_x, a.flip_y, not a.no_mark)
             c.thumbnail((max(a.box_px, 800),) * 2) if r["x"] is None else None
             crops[(all_ops.index(op), ri)] = c
         del img
