@@ -40,7 +40,8 @@ DEFECT_OP = 1003
 TRACE_OPS = [7597, 7664, 7665, 7666, 7667]
 NODE = "ATD.ARIES"
 
-# Products whose 1003 image is rotated 90 deg clockwise vs. the other operations (add product families here).
+# Rotation is auto-detected (1003 image portrait vs other operations landscape). Products listed here are
+# forced to rotate even if the image shapes do not show it.
 ROTATED_1003_PRODUCTS = {"574AAH6V A AE 4", "574AAF6V B B AE 4"}
 
 
@@ -344,21 +345,39 @@ def main():
 
     half = a.box_px // 2
     norm = lambda s: " ".join(str(s).upper().split())
-    rotated = bool({norm(p) for p in sessions[DEFECT_OP]["PRODUCT_NAME"]} & {norm(p) for p in ROTATED_1003_PRODUCTS})
-    if rotated:
-        print("1003 image rotated for this product: transforming coordinates for other operations")
-    crops = {}
-    for (op, side), path in img_path.items():
+    forced = bool({norm(p) for p in sessions[DEFECT_OP]["PRODUCT_NAME"]} & {norm(p) for p in ROTATED_1003_PRODUCTS})
+
+    # Detect rotation from the image shapes: 1003 portrait vs other operation landscape (or vice versa)
+    local_of, size_of = {}, {}
+    for key, path in img_path.items():
         if not path:
             continue
         try:
-            local = localize(path, cache_dir)
-            img = Image.open(local)
-            img.load()
+            local_of[key] = localize(path, cache_dir)
+            with Image.open(local_of[key]) as im:
+                size_of[key] = im.size
         except Exception as e:
-            print(f"WARN op {op}: cannot use {path}: {e}")
+            print(f"WARN op {key[0]}: cannot use {path}: {e}")
+    portrait = lambda s: s[1] > s[0]
+
+    def op_rotated(op, side):
+        ref, cur = size_of.get((DEFECT_OP, side)), size_of.get((op, side))
+        if op == DEFECT_OP or not ref or not cur:
+            return False
+        return forced or portrait(ref) != portrait(cur)
+
+    flip_1003 = {side: any(op_rotated(op, side) for op in all_ops[1:]) for side in {r["side"] for r in rows}}
+    if any(flip_1003.values()):
+        print("1003 image rotated vs other operations: transforming coordinates and rotating the 1003 crop")
+    crops = {}
+    for (op, side), path in img_path.items():
+        if (op, side) not in local_of:
             continue
+        local = local_of[(op, side)]
+        img = Image.open(local)
+        img.load()
         print(f"op {op} side {side}: {local.name} {img.size}")
+        rot = op_rotated(op, side)
         for ri, r in enumerate(rows):
             if r["side"] != side:
                 continue
@@ -368,10 +387,10 @@ def main():
                 c = img.convert("RGB")  # no coordinates: show the whole 1003 image only
             else:
                 x, y = r["x"], r["y"]
-                if rotated and op != DEFECT_OP:
+                if rot:
                     x, y = to_other_op(x, y)
                 c = crop(img, x, y, half, a.um_per_px, a.flip_x, a.flip_y, not a.no_mark)
-                if rotated and op == DEFECT_OP:
+                if op == DEFECT_OP and flip_1003[side]:
                     c = c.transpose(Image.ROTATE_90)  # 90 deg CCW: same orientation as the other operations
             c.thumbnail((max(a.box_px, 800),) * 2) if r["x"] is None else None
             crops[(all_ops.index(op), ri)] = c
