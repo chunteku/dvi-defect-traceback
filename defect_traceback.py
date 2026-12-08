@@ -1,5 +1,7 @@
 """DVI Defect Trace Back tool.
 
+Author: Kuo, Chun-Te Daniel <chun-te.daniel.kuo@intel.com>
+
 Flow (per Defect Trace Back Flow.pptx):
   1. Input VISUAL_ID, read the DVI query result (xlsx, columns as in DVI Defect Trace Back Query).
   2. OPERATION 1003 with DR_CODE like MI*  -> defect M_POSITION_X / M_POSITION_Y.
@@ -39,6 +41,8 @@ Image.MAX_IMAGE_PIXELS = None
 DEFECT_OP = 1003
 TRACE_OPS = [7597, 7664, 7665, 7666, 7667]
 NODE = "ATD.ARIES"
+AUTHOR = "Kuo, Chun-Te Daniel"
+AUTHOR_EMAIL = "chun-te.daniel.kuo@intel.com"
 
 
 def to_other_op(x, y):
@@ -266,12 +270,14 @@ th:first-child{{left:0;z-index:3;position:sticky}}
 img{{width:{THUMB + 40}px;height:auto;border:1px solid #d1d5db;border-radius:3px;cursor:zoom-in;display:block}}
 #lb{{display:none;position:fixed;inset:0;background:#000c;z-index:9;align-items:center;justify-content:center;cursor:zoom-out}}
 #lb img{{width:auto;max-width:92vw;max-height:92vh;border:0;cursor:zoom-out}}
+footer{{margin:14px 0 24px;font-size:11px;color:#6b7280;text-align:right}}footer a{{color:inherit}}
 @media print{{header{{-webkit-print-color-adjust:exact;print-color-adjust:exact}}th,td.lbl{{position:static}}tr{{break-inside:avoid}}}}
 </style></head><body>
 <header><h1>DVI Defect Trace Back &mdash; {H.escape(a.visual_id)}</h1><div class=sub>{info}
 <span>Crop <b>{a.box_px}px</b> ({a.box_px * a.um_per_px / 1000:.1f} mm)</span><span>Generated {datetime.datetime.now():%Y-%m-%d %H:%M}</span></div></header>
 <main><p class=note>Rows: defect locations at operation {DEFECT_OP}. Columns: the same coordinates cropped from each operation's image. Red circle = defect location. Click an image to enlarge.</p>
-<table><thead><tr><th>Defect @ {DEFECT_OP}</th>{ths}</tr></thead><tbody>{''.join(body)}</tbody></table></main>
+<table><thead><tr><th>Defect @ {DEFECT_OP}</th>{ths}</tr></thead><tbody>{''.join(body)}</tbody></table>
+<footer>DVI Defect Trace Back &middot; Created by {H.escape(AUTHOR)} &lt;<a href="mailto:{AUTHOR_EMAIL}">{AUTHOR_EMAIL}</a>&gt;</footer></main>
 <div id=lb><img></div>
 <script>const lb=document.getElementById('lb'),li=lb.querySelector('img');
 document.querySelectorAll('td img').forEach(i=>i.onclick=()=>{{li.src=i.src;lb.style.display='flex'}});

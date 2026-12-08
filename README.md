@@ -4,6 +4,9 @@ Given a `VISUAL_ID`, finds the defects recorded at operation 1003 (`DR_CODE` = `
 coordinates from the DVI images of every other operation (7597, 7664, 7665, 7666, 7667), so you can see
 where in the flow a defect first appears.
 
+Internal use only. Created and maintained by **Kuo, Chun-Te Daniel** (<chun-te.daniel.kuo@intel.com>).
+Questions, bug reports and new product requests: contact the author. The author is also credited in the footer of every report.
+
 ## Usage
 1. `pip install -r requirements.txt`
 2. Set `VISUAL_ID` at the top of `defect_traceback.py` (or pass it as an argument).
