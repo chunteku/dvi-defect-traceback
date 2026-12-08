@@ -297,7 +297,8 @@ td.lbl{{text-align:left;min-width:150px;position:sticky;left:0;background:#fff;z
 th:first-child{{left:0;z-index:3;position:sticky}}
 .op{{font-size:16px;font-weight:600}}.meta{{font-size:11px;color:#6b7280;font-weight:400}}
 .tag{{display:inline-block;background:#dc2626;color:#fff;border-radius:4px;padding:1px 8px;font-weight:600}}
-.pos{{font-family:Consolas,monospace;margin:6px 0 2px}}.na{{color:#9ca3af;font-size:12px}}.dc{{margin-bottom:6px}}
+.pos{{font-family:Consolas,monospace;margin:6px 0 2px}}.na{{color:#9ca3af;font-size:12px}}.dc{{position:relative;width:{THUMB + 40}px;margin:0 auto}}.dc+.dc{{margin-top:6px}}
+.dc .meta{{position:absolute;left:1px;right:1px;bottom:1px;padding:2px 4px;background:#000a;color:#fff;font-size:10px;pointer-events:none;border-radius:0 0 3px 3px}}
 img{{width:{THUMB + 40}px;height:auto;border:1px solid #d1d5db;border-radius:3px;cursor:zoom-in;display:block}}
 #lb{{display:none;position:fixed;inset:0;background:#000c;z-index:9;align-items:center;justify-content:center;cursor:zoom-out}}
 #lb img{{width:auto;max-width:92vw;max-height:92vh;border:0;cursor:zoom-out}}
