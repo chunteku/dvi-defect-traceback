@@ -29,6 +29,6 @@ detects this automatically from the image sizes and then:
 - converts the 1003 coordinates for the other operations with `(X', Y') = (-Y, X)`, and
 - rotates the 1003 crop 90 deg counter-clockwise so every column has the same orientation.
 
-`ROTATED_1003_PRODUCTS` near the top of `defect_traceback.py` can force the rotation for named products
-(matching ignores case and extra spaces). Do not use `--flip-x` / `--flip-y` to compensate.
-Operations without data for a unit (e.g. 7597, 7667) show "no data".
+`--flip-x` / `--flip-y` are not needed to compensate.
+Operations without data for a unit (e.g. 7597, 7667) show "no data". Images that are (nearly) square
+cannot be checked this way, so verify those reports visually.
