@@ -371,6 +371,8 @@ def main():
                 if rotated and op != DEFECT_OP:
                     x, y = to_other_op(x, y)
                 c = crop(img, x, y, half, a.um_per_px, a.flip_x, a.flip_y, not a.no_mark)
+                if rotated and op == DEFECT_OP:
+                    c = c.transpose(Image.ROTATE_90)  # 90 deg CCW: same orientation as the other operations
             c.thumbnail((max(a.box_px, 800),) * 2) if r["x"] is None else None
             crops[(all_ops.index(op), ri)] = c
         del img
