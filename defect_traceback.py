@@ -369,6 +369,15 @@ def main():
             ps = pick_images(sessions[op], side, False)
             img_path[(op, side)] = ps[0] if ps else None
 
+    # also keep a local copy of the 1003 images that show each defect (e.g. FRAME6 ...MI05-CONT-00)
+    defect_imgs = found["IMAGE_FULL_PATH"].dropna().unique()
+    for p in defect_imgs:
+        try:
+            localize(p, cache_dir)
+        except Exception as e:
+            print(f"WARN cannot copy defect image {p}: {e}")
+    print(f"Copied {len(defect_imgs)} 1003 defect image(s) to {cache_dir}")
+
     half = a.box_px // 2
 
     # Rotation is auto-detected from image shapes: 1003 portrait vs other operation landscape (or vice versa)
