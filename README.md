@@ -29,5 +29,5 @@ For some products the 1003 image is rotated 90 deg clockwise relative to the oth
 - rotates the 1003 crop 90 deg counter-clockwise so every column has the same orientation.
 
 Which products are affected is set in `ROTATED_1003_PRODUCTS` near the top of `defect_traceback.py`
-(currently `574AAH6V A AE 4`). Add product names there; matching ignores case and extra spaces.
+(currently `574AAH6V A AE 4`, `574AAF6V B B AE 4`). Add product names there; matching ignores case and extra spaces.
 Do not use `--flip-x` / `--flip-y` to compensate. Operations without data for a unit (e.g. 7597, 7667) show "no data".

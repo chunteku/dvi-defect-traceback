@@ -41,7 +41,7 @@ TRACE_OPS = [7597, 7664, 7665, 7666, 7667]
 NODE = "ATD.ARIES"
 
 # Products whose 1003 image is rotated 90 deg clockwise vs. the other operations (add product families here).
-ROTATED_1003_PRODUCTS = {"574AAH6V A AE 4"}
+ROTATED_1003_PRODUCTS = {"574AAH6V A AE 4", "574AAF6V B B AE 4"}
 
 
 def to_other_op(x, y):
