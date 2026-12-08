@@ -62,6 +62,7 @@ SELECT DISTINCT
     , z8.code AS dr_code
 , CASE WHEN z9.image_id IS NOT NULL THEN '\\\\' || z0.image_filer_address || '\\' || z0.image_relative_path || z9.image_name ELSE '' END AS image_full_path,
  z5.position_x AS m_position_x, z5.position_y AS m_position_y,
+ z5.area_left AS area_left, z5.area_top AS area_top, z5.area_right AS area_right, z5.area_bottom AS area_bottom,
  z4.component_nominal_x AS component_nominal_x, z4.component_nominal_y AS component_nominal_y
 FROM AV_DVI_SESSION z0
 INNER JOIN AV_DVI_UNIT_TESTING z3 ON z3.lao_start_ww = z0.lao_start_ww AND z3.obj_s_id = z0.obj_s_id
@@ -145,7 +146,8 @@ def load(path, visual_id):
     if sheet.empty:
         sys.exit(f"VISUAL_ID {visual_id} not found in {path}")
     # Oracle returns all-NULL columns as object dtype (None); make them numeric so they can fill float columns
-    for col in ("M_POSITION_X", "M_POSITION_Y", "COMPONENT_NOMINAL_X", "COMPONENT_NOMINAL_Y"):
+    for col in ("M_POSITION_X", "M_POSITION_Y", "COMPONENT_NOMINAL_X", "COMPONENT_NOMINAL_Y",
+                "AREA_LEFT", "AREA_TOP", "AREA_RIGHT", "AREA_BOTTOM"):
         if col in sheet.columns:
             sheet[col] = pd.to_numeric(sheet[col], errors="coerce")
     # component-level defects (e.g. MI04 passive missing) have no measurement position: use the component location
@@ -198,6 +200,27 @@ def localize(path, cache_dir):
         shutil.copyfile(src, tmp)
         tmp.replace(dst)
     return dst
+
+
+def fit_um_per_px(defects, size, default):
+    """Fit the 1003 image scale from the defect boxes: box centre (px) vs M_POSITION (um), origin at image centre.
+
+    Returns `default` unless there are enough well-spread points and the result is within 5% of it.
+    """
+    need = {"AREA_LEFT", "AREA_TOP", "AREA_RIGHT", "AREA_BOTTOM"}
+    if not need <= set(defects.columns) or size is None:
+        return default
+    d = defects.dropna(subset=["M_POSITION_X", "M_POSITION_Y", *need]).drop_duplicates(["M_POSITION_X", "M_POSITION_Y"])
+    if len(d) < 3:
+        return default
+    w, h = size
+    um = pd.concat([d["M_POSITION_X"], d["M_POSITION_Y"]], ignore_index=True)
+    px = pd.concat([(d["AREA_LEFT"] + d["AREA_RIGHT"]) / 2 - w / 2, h / 2 - (d["AREA_TOP"] + d["AREA_BOTTOM"]) / 2],
+                   ignore_index=True)
+    if um.abs().max() < 10000:  # too close to the centre to separate scale from noise
+        return default
+    fit = float((um * um).sum() / (um * px).sum())
+    return fit if abs(fit / default - 1) <= 0.05 else default
 
 
 def crop(img, x_um, y_um, half_px, um_per_px, flip_x, flip_y, mark):
@@ -298,6 +321,7 @@ def main():
     ap.add_argument("--cache-dir", default="image_cache", help="local folder receiving copies of share images")
     ap.add_argument("--box-px", type=int, default=400, help="crop edge length in image pixels")
     ap.add_argument("--um-per-px", type=float, default=10.0)
+    ap.add_argument("--no-calibrate", action="store_true", help="do not fit the 1003 scale from the defect boxes")
     ap.add_argument("--flip-x", action="store_true")
     ap.add_argument("--flip-y", action="store_true", help="use if +Y points down in the image")
     ap.add_argument("--code-prefix", default="MI", help="DR_CODE prefix of defects at operation 1003")
@@ -367,6 +391,12 @@ def main():
         return portrait(ref) != portrait(cur)
 
     flip_1003 = {side: any(op_rotated(op, side) for op in all_ops[1:]) for side in {r["side"] for r in rows}}
+    scale_1003 = {}
+    for side in flip_1003:
+        s = a.um_per_px if a.no_calibrate else fit_um_per_px(found[found["DR_SIDE"] == side], size_of.get((DEFECT_OP, side)), a.um_per_px)
+        scale_1003[side] = s
+        if abs(s - a.um_per_px) > 1e-9:
+            print(f"op {DEFECT_OP} side {side}: calibrated scale {s:.4f} um/px (default {a.um_per_px})")
     if any(flip_1003.values()):
         print("1003 image rotated vs other operations: transforming coordinates and rotating the 1003 crop")
     crops = {}
@@ -389,7 +419,8 @@ def main():
                 x, y = r["x"], r["y"]
                 if rot:
                     x, y = to_other_op(x, y)
-                c = crop(img, x, y, half, a.um_per_px, a.flip_x, a.flip_y, not a.no_mark)
+                c = crop(img, x, y, half, scale_1003[side] if op == DEFECT_OP else a.um_per_px,
+                         a.flip_x, a.flip_y, not a.no_mark)
                 if op == DEFECT_OP and flip_1003[side]:
                     c = c.transpose(Image.ROTATE_90)  # 90 deg CCW: same orientation as the other operations
             c.thumbnail((max(a.box_px, 800),) * 2) if r["x"] is None else None

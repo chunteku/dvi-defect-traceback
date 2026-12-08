@@ -22,7 +22,11 @@ Output: `Defect_TraceBack_<visual_id>.html` (self-contained). Columns: 1003 firs
 ## Options
 `--lot`, `--format xlsx`, `--box-px 400`, `--um-per-px 10`, `--flip-x`, `--flip-y`, `--ops`, `--input file.csv|xlsx`, `--sql file.txt`.
 
-Coordinates are assumed to be microns from the image centre, +Y up, 10 um/pixel.
+Coordinates are microns from the image centre, +Y up. The 1003 image scale (um/pixel) is fitted automatically from
+the defect boxes (`AREA_LEFT/TOP/RIGHT/BOTTOM` centre vs `M_POSITION_X/Y`) when there are at least 3 well-spread
+points (e.g. 9.955 um/px for the 8299x11867 `574AAx6V` image; about 10.0 for the others); otherwise `--um-per-px`
+(default 10) is used. The fitted value is printed in the log. Use `--no-calibrate` to disable the fit.
+The other operations carry no defect boxes, so they always use `--um-per-px`.
 Component-level defects without a measurement position (e.g. MI04) use the component nominal X/Y.
 
 ## Products with a rotated 1003 image
