@@ -83,13 +83,31 @@ class DefectTracebackUI:
 
         header = tk.Frame(self.root, bg="#123b63", padx=28, pady=20)
         header.grid(row=0, column=0, sticky="ew")
+        title_row = tk.Frame(header, bg="#123b63")
+        title_row.pack(fill="x")
         tk.Label(
-            header,
+            title_row,
             text="DVI Defect Trace Back",
             font=("Segoe UI", 19, "bold"),
             bg="#123b63",
             fg="#ffffff",
-        ).pack(anchor="w")
+        ).pack(side="left")
+        credit = tk.Frame(title_row, bg="#123b63")
+        credit.pack(side="right", anchor="n")
+        tk.Label(
+            credit,
+            text=f"Created by {AUTHOR}",
+            font=("Segoe UI", 11, "bold"),
+            bg="#123b63",
+            fg="#ffffff",
+        ).pack(anchor="e")
+        tk.Label(
+            credit,
+            text=AUTHOR_EMAIL,
+            font=("Segoe UI", 9),
+            bg="#123b63",
+            fg="#d7e6f4",
+        ).pack(anchor="e")
         tk.Label(
             header,
             text="Trace defect locations across DVI operations and open the generated image report.",
@@ -97,13 +115,6 @@ class DefectTracebackUI:
             bg="#123b63",
             fg="#d7e6f4",
         ).pack(anchor="w", pady=(4, 0))
-        tk.Label(
-            header,
-            text=f"Created by {AUTHOR} <{AUTHOR_EMAIL}>",
-            font=("Segoe UI", 9),
-            bg="#123b63",
-            fg="#a9c4de",
-        ).pack(anchor="w", pady=(2, 0))
 
         content = ttk.Frame(self.root, padding=(22, 16, 22, 14))
         content.grid(row=1, column=0, sticky="nsew")
