@@ -194,7 +194,13 @@ def localize(path, cache_dir):
     """Copy a share image into the local cache (read-only on the share) and return the local path."""
     src = Path(path)
     dst = cache_dir / src.parent.parent.name / src.parent.name / src.name  # <op>/<tool>/<file>
-    if not dst.exists() or dst.stat().st_size != src.stat().st_size:
+    try:
+        stale = not dst.exists() or dst.stat().st_size != src.stat().st_size
+    except OSError:
+        if dst.exists():  # share unreachable: use the local copy
+            return dst
+        raise
+    if stale:
         dst.parent.mkdir(parents=True, exist_ok=True)
         tmp = dst.with_suffix(dst.suffix + ".part")
         shutil.copyfile(src, tmp)
@@ -237,15 +243,25 @@ def crop(img, x_um, y_um, half_px, um_per_px, flip_x, flip_y, mark):
     return out
 
 
-def write_html(out, a, rows, all_ops, sessions, crops, img_path, defect_crops=None, op_defect_crops=None):
+def frame_key(name):
+    """Row key used to line images up across operations: FRAME<n>, COLOR, or OTHER."""
+    m = re.search(r"FRAME(\d+)", name, re.I)
+    if m:
+        return f"FRAME{int(m.group(1))}"
+    return "COLOR" if "COLOR" in name.upper() else "OTHER"
+
+
+def frame_sort_key(k):
+    return (0, int(k[5:]), "") if k.startswith("FRAME") else (1, 0, k)
+
+
+def write_html(out, a, rows, all_ops, sessions, crops, img_path, cells=None):
     """Self-contained HTML report (images embedded): sticky headers, click-to-zoom, print-friendly."""
     import base64
     import datetime
     import html as H
 
-    defect_crops = defect_crops or {}
-    op_defect_crops = op_defect_crops or {}
-    has_defect_col = bool(defect_crops)
+    cells = cells or {}
     def uri(im):
         buf = io.BytesIO()
         im.convert("RGB").save(buf, "JPEG", quality=88)
@@ -260,31 +276,26 @@ def write_html(out, a, rows, all_ops, sessions, crops, img_path, defect_crops=No
         d = d.strftime("%Y-%m-%d %H:%M") if pd.notna(d) else ""
         return f"<div class=op>{op}</div><div class=meta>{H.escape(str(f['TOOL_ENTITY']))}<br>{d}</div>"
 
-    ths = "".join(f"<th>{head(op)}</th>" for op in all_ops)
-    if has_defect_col:
-        ths = ths.replace("</th>", f"</th><th><div class=op>{DEFECT_OP} defect</div><div class=meta>defect image(s)<br>same spot</div></th>", 1)
+    ths = "<th>Frame</th>" + "".join(f"<th>{head(op)}</th>" for op in all_ops)
     body = []
     for ri, r in enumerate(rows):
         pos = f"X {r['x']:,.1f}<br>Y {r['y']:,.1f}" if r["x"] is not None else "no position<br><i>whole image</i>"
-        tds = []
-        for ci, op in enumerate(all_ops):
-            extra = "".join(f"<div class=dc><img src='{uri(c)}' data-full='1' alt='{H.escape(lb)}'><div class=meta>{H.escape(lb)}</div></div>"
-                            for lb, c in op_defect_crops.get((ci, ri), []))
-            if (ci, ri) in crops:
-                u = uri(crops[(ci, ri)])
-                tds.append(f"<td><img src='{u}' data-full='1' alt='{op}'>{extra}</td>")
-            elif extra:
-                tds.append(f"<td>{extra}</td>")
-            elif not img_path.get((op, r["side"])):
-                tds.append("<td class=na>no image</td>")
-            else:
-                tds.append("<td class=na>&ndash;</td>")
-            if has_defect_col and ci == 0:
+        keys = sorted({k for (i, k, _) in cells if i == ri}, key=frame_sort_key) or [""]
+        for n, key in enumerate(keys):
+            tds = []
+            for ci, op in enumerate(all_ops):
                 items = "".join(f"<div class=dc><img src='{uri(c)}' data-full='1' alt='{H.escape(lb)}'><div class=meta>{H.escape(lb)}</div></div>"
-                                for lb, c in defect_crops.get(ri, []))
-                tds.append(f"<td>{items}</td>" if items else "<td class=na>&ndash;</td>")
-        body.append(f"<tr><td class=lbl><span class='tag'>{H.escape(str(r['codes']))}</span>"
-                    f"<div class=pos>{pos}</div><div class=meta>side {H.escape(str(r['side']))}</div></td>{''.join(tds)}</tr>")
+                                for lb, c in cells.get((ri, key, ci), []))
+                if items:
+                    tds.append(f"<td>{items}</td>")
+                elif not img_path.get((op, r["side"])):
+                    tds.append("<td class=na>no image</td>")
+                else:
+                    tds.append("<td class=na>&ndash;</td>")
+            lbl = (f"<td class=lbl rowspan={len(keys)}><span class='tag'>{H.escape(str(r['codes']))}</span>"
+                   f"<div class=pos>{pos}</div><div class=meta>side {H.escape(str(r['side']))}</div></td>") if n == 0 else ""
+            cls = " class=grp" if n == 0 else ""
+            body.append(f"<tr{cls}>{lbl}<td class=fk>{H.escape(key)}</td>{''.join(tds)}</tr>")
     first = sessions[DEFECT_OP].iloc[0] if not sessions[DEFECT_OP].empty else None
     info = ""
     if first is not None:
@@ -297,12 +308,12 @@ header{{background:#0b4f9c;color:#fff;padding:18px 28px}}header h1{{margin:0 0 6
 main{{padding:20px 28px}}.note{{font-size:12px;color:#6b7280;margin:0 0 12px}}
 table{{border-collapse:separate;border-spacing:0;background:#fff;box-shadow:0 1px 4px #0002}}
 th{{position:sticky;top:0;background:#e8f0fb;z-index:2;padding:8px 10px;border-bottom:2px solid #0b4f9c}}
-td{{padding:6px;border-bottom:1px solid #e5e7eb;text-align:center;vertical-align:middle}}
+td{{padding:6px;border-bottom:1px solid #e5e7eb;text-align:center;vertical-align:top}}td.fk,td.na{{vertical-align:middle}}
 td.lbl{{text-align:left;min-width:150px;position:sticky;left:0;background:#fff;z-index:1;border-right:1px solid #e5e7eb}}
 th:first-child{{left:0;z-index:3;position:sticky}}
 .op{{font-size:16px;font-weight:600}}.meta{{font-size:11px;color:#6b7280;font-weight:400}}
 .tag{{display:inline-block;background:#dc2626;color:#fff;border-radius:4px;padding:1px 8px;font-weight:600}}
-.pos{{font-family:Consolas,monospace;margin:6px 0 2px}}.na{{color:#9ca3af;font-size:12px}}.dc{{position:relative;width:{THUMB + 40}px;margin:0 auto}}.dc+.dc,img+.dc{{margin-top:6px}}
+.pos{{font-family:Consolas,monospace;margin:6px 0 2px}}.fk{{font-weight:600;font-size:12px;color:#0b4f9c;background:#f8fafc}}tr.grp td{{border-top:3px solid #9ca3af}}.na{{color:#9ca3af;font-size:12px}}.dc{{position:relative;width:{THUMB + 40}px;margin:0 auto}}.dc+.dc,img+.dc{{margin-top:6px}}
 .dc .meta{{position:absolute;left:1px;right:1px;bottom:1px;padding:2px 4px;background:#000a;color:#fff;font-size:10px;pointer-events:none;border-radius:0 0 3px 3px}}
 img{{width:{THUMB + 40}px;height:auto;border:1px solid #d1d5db;border-radius:3px;cursor:zoom-in;display:block}}
 #lb{{display:none;position:fixed;inset:0;background:#000c;z-index:9;align-items:center;justify-content:center;cursor:zoom-out}}
@@ -508,9 +519,22 @@ def main():
             im.close()
     print(f"Added {sum(len(v) for v in op_defect_crops.values())} extra defect-image crop(s) for other operations")
 
+    # one cell list per (defect row, frame key, operation) so FRAMEn / COLOR line up across operations
+    cells = {}
+    for (ci, ri), c in crops.items():
+        p = img_path[(all_ops[ci], rows[ri]["side"])]
+        lb = re.sub(r"^.*?_P\d+_", "", Path(p).stem)
+        cells.setdefault((ri, frame_key(lb), ci), []).append((lb, c))
+    for ri, lst in defect_crops.items():
+        for lb, c in lst:
+            cells.setdefault((ri, frame_key(lb), 0), []).append((lb, c))
+    for (ci, ri), lst in op_defect_crops.items():
+        for lb, c in lst:
+            cells.setdefault((ri, frame_key(lb), ci), []).append((lb, c))
+
     if a.format == "html":
         out = a.output or f"Defect_TraceBack_{a.visual_id}.html"
-        write_html(out, a, rows, all_ops, sessions, crops, img_path, defect_crops, op_defect_crops)
+        write_html(out, a, rows, all_ops, sessions, crops, img_path, cells)
         print(f"Saved {out}: {len(rows)} rows x {len(all_ops)} operations")
         return
 
