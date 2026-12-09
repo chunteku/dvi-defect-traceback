@@ -1,0 +1,85 @@
+<OPTIONS>
+/NODE=ATD.ARIES,SPTD.ARIES
+/UN=//@@@@@//
+/PW=@@@@@
+/OLEDB=SQLPlus
+/ENGINE=VA
+/WORKDIR=.\
+/T=Yes
+/CSV=out_16964{TS}.csv
+/HEADERS=lao_start_ww,obj_s_id,facility,sc_tooltype,lot,operation,summary,process_end_date,product_name,program_name,tool_entity,device_items_tested,visual_id,unit_latest_flag,unit_disposition,ws_loss_code,dr_side,dr_item,dr_sub_item,dr_statistic,dr_component_type,dr_all_value,dr_result,dr_code,image_name,image_full_path,m_defect_code,m_decision,m_criteria,m_color,m_position_x,m_position_y,pm_defect_id,pm_defect_code,pm_position_x,pm_position_y,component_nid,component_nominal_x,component_nominal_y,cmp_component_nid,cmp_component_name,cmp_component_nominal_x,cmp_component_nominal_y,lid_seq,lid_nominal_x,lid_nominal_y
+/INSTANCE=24818
+/PROMPT-TEXT=Step 1.1-a0. Fetching ARIES Data
+/RECORD=AT_TDX_DVI@1.0.0.0
+/HADOOP_SERVER_DEFAULT=ATD_ATM.HADOOP
+</OPTIONS>
+
+/*BEGIN SQL*/
+SELECT 
+          z0.lao_start_ww AS lao_start_ww
+         ,z0.obj_s_id AS obj_s_id
+         ,z0.facility AS facility
+         ,z0.sc_tooltype AS sc_tooltype
+         ,z0.lot AS lot
+         ,z0.operation AS operation
+         ,z0.summary AS summary
+         ,To_Char(z0.processing_end_time,'yyyy-mm-dd hh24:mi:ss') AS process_end_date
+         ,z0.product_name AS product_name
+         ,z0.program_or_recipe_name AS program_name
+         ,z0.tool_entity AS tool_entity
+         ,z0.device_items_tested AS device_items_tested
+         ,z3.visual_id AS visual_id
+         ,z3.unit_latest_flag AS unit_latest_flag
+         ,z3.unit_disposition AS unit_disposition
+         ,z3.ws_loss_code AS ws_loss_code
+         ,z8.side AS dr_side
+         ,z8.item AS dr_item
+         ,z8.sub_item AS dr_sub_item
+         ,z8.statistic AS dr_statistic
+         ,z8.component_type AS dr_component_type
+         ,coalesce(z8.string_value,TO_CHAR(z8.numeric_value)) AS dr_all_value
+         ,z8.result AS dr_result
+         ,z8.code AS dr_code
+         ,z9.image_name AS image_name
+         ,CASE WHEN z9.image_id IS NOT NULL THEN '\\' ||  z0.image_filer_address ||  '\' || z0.image_relative_path || z9.image_name ELSE '' END AS image_full_path
+         ,z5.defect_code AS m_defect_code
+         ,z5.decision AS m_decision
+         ,z5.criteria AS m_criteria
+         ,z5.color AS m_color
+         ,z5.position_x AS m_position_x
+         ,z5.position_y AS m_position_y
+         ,ddm1.defect_id AS pm_defect_id
+         ,ddm1.defect_code AS pm_defect_code
+         ,ddm1.position_x AS pm_position_x
+         ,ddm1.position_y AS pm_position_y
+         ,z4.component_nid AS component_nid
+         ,z4.component_nominal_x AS component_nominal_x
+         ,z4.component_nominal_y AS component_nominal_y
+         ,cmp.component_nid AS cmp_component_nid
+         ,cmp.component_name AS cmp_component_name
+         ,cmp.component_nominal_x AS cmp_component_nominal_x
+         ,cmp.component_nominal_y AS cmp_component_nominal_y
+         ,z11.lid_seq AS lid_seq
+         ,z11.lid_nominal_x AS lid_nominal_x
+         ,z11.lid_nominal_y AS lid_nominal_y
+FROM 
+AV_DVI_SESSION z0 CROSS JOIN a_site_time_offset z99
+INNER JOIN AV_DVI_UNIT_TESTING z3 ON z3.lao_start_ww = z0.lao_start_ww AND z3.obj_s_id = z0.obj_s_id
+LEFT JOIN AV_DVI_DEVICE_RESULTS z8 ON z8.lao_start_ww = z0.lao_start_ww AND z8.obj_s_id = z0.obj_s_id AND z8.obj_mt_id = z3.obj_mt_id AND z8.obj_ut_id = z3.obj_ut_id
+LEFT JOIN AV_DVI_IMAGE_INFO z9 ON z9.lao_start_ww = z0.lao_start_ww AND z9.obj_s_id = z0.obj_s_id AND z9.obj_mt_id = z3.obj_mt_id AND z9.obj_ut_id = z3.obj_ut_id AND z9.image_id = z8.image_id
+LEFT JOIN AV_DVI_LID_MEASUREMENT z11 ON z11.lao_start_ww = z0.lao_start_ww AND z11.obj_s_id = z0.obj_s_id AND z11.obj_mt_id = z3.obj_mt_id AND z11.obj_ut_id = z3.obj_ut_id
+LEFT JOIN AV_DVI_DEFECT_MEASUREMENTS_1 z5 ON z5.lao_start_ww = z0.lao_start_ww AND z5.obj_s_id = z0.obj_s_id AND z5.obj_mt_id = z3.obj_mt_id AND z5.obj_ut_id = z3.obj_ut_id
+AND z8.item=z5.item AND z8.sub_item=z5.sub_item  -- needs side in join once available in TDX
+AND (z9.defect_id = z5.defect_id OR (z9.defect_id IS NULL OR z5.defect_id IS NULL))
+LEFT JOIN AV_DVI_DEFECT_MEAS_1_PASS ddm1 ON ddm1.lao_start_ww = z0.lao_start_ww AND ddm1.obj_s_id = z0.obj_s_id AND ddm1.obj_mt_id = z3.obj_mt_id AND ddm1.obj_ut_id = z3.obj_ut_id
+AND z8.item=ddm1.item AND z8.sub_item=ddm1.sub_item  -- needs side in join once available in TDX
+AND (z9.defect_id = ddm1.defect_id OR (z9.defect_id IS NULL OR ddm1.defect_id IS NULL))
+LEFT JOIN AV_DVI_COMPONENT_MEASUREMENT z4 ON z4.lao_start_ww = z0.lao_start_ww AND z4.obj_s_id = z0.obj_s_id AND z4.obj_mt_id = z3.obj_mt_id AND z4.obj_ut_id = z3.obj_ut_id
+AND z8.side = z4.side AND z8.component_type = z4.component_type AND z8.item Like 'COMPONENT%'
+AND (z9.defect_id = z4.component_nid or z9.defect_id is null)  -- add to handle expanded image_info box rows per defect
+LEFT JOIN AV_DVI_COMPONENT_MEAS_PASS cmp ON cmp.lao_start_ww = z0.lao_start_ww AND cmp.obj_s_id = z0.obj_s_id AND cmp.obj_mt_id = z3.obj_mt_id AND cmp.obj_ut_id = z3.obj_ut_id
+WHERE
+              z0.lot = 'D637A877' 
+ AND      z0.tool_entity Like 'DVI%' 
+ AND      z3.visual_id = 'D6EB055800012' 
+/*END SQL*/

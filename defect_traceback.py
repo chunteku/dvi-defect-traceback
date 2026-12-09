@@ -39,7 +39,7 @@ from PIL import Image, ImageDraw
 Image.MAX_IMAGE_PIXELS = None
 
 DEFECT_OP = 1003
-TRACE_OPS = [7597, 7664, 7665, 7666, 7667]
+TRACE_OPS = [7597,7599, 7664, 7665, 7666, 7667]
 NODE = "ATD.ARIES"
 AUTHOR = "Kuo, Chun-Te Daniel"
 AUTHOR_EMAIL = "chun-te.daniel.kuo@intel.com"
@@ -60,10 +60,10 @@ SELECT DISTINCT
     , z3.visual_id AS visual_id, z3.unit_disposition AS unit_disposition
     , z8.side AS dr_side
     , z8.code AS dr_code
-, CASE WHEN z9.image_id IS NOT NULL THEN '\\\\' || z0.image_filer_address || '\\' || z0.image_relative_path || z9.image_name ELSE '' END AS image_full_path,
- z5.position_x AS m_position_x, z5.position_y AS m_position_y,
- z5.area_left AS area_left, z5.area_top AS area_top, z5.area_right AS area_right, z5.area_bottom AS area_bottom,
- z4.component_nominal_x AS component_nominal_x, z4.component_nominal_y AS component_nominal_y
+    , CASE WHEN z9.image_id IS NOT NULL THEN '\\\\' || z0.image_filer_address || '\\' || z0.image_relative_path || z9.image_name ELSE '' END AS image_full_path
+    , z5.position_x AS m_position_x, z5.position_y AS m_position_y
+    , z5.area_left AS area_left, z5.area_top AS area_top, z5.area_right AS area_right, z5.area_bottom AS area_bottom
+    , z4.component_nominal_x AS component_nominal_x, z4.component_nominal_y AS component_nominal_y
 FROM AV_DVI_SESSION z0
 INNER JOIN AV_DVI_UNIT_TESTING z3 ON z3.lao_start_ww = z0.lao_start_ww AND z3.obj_s_id = z0.obj_s_id
 LEFT JOIN AV_DVI_DEVICE_RESULTS z8 ON z8.lao_start_ww = z0.lao_start_ww AND z8.obj_s_id = z0.obj_s_id AND z8.obj_mt_id = z3.obj_mt_id AND z8.obj_ut_id = z3.obj_ut_id
