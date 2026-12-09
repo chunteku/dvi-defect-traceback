@@ -237,13 +237,14 @@ def crop(img, x_um, y_um, half_px, um_per_px, flip_x, flip_y, mark):
     return out
 
 
-def write_html(out, a, rows, all_ops, sessions, crops, img_path, defect_crops=None):
+def write_html(out, a, rows, all_ops, sessions, crops, img_path, defect_crops=None, op_defect_crops=None):
     """Self-contained HTML report (images embedded): sticky headers, click-to-zoom, print-friendly."""
     import base64
     import datetime
     import html as H
 
     defect_crops = defect_crops or {}
+    op_defect_crops = op_defect_crops or {}
     has_defect_col = bool(defect_crops)
     def uri(im):
         buf = io.BytesIO()
@@ -267,9 +268,13 @@ def write_html(out, a, rows, all_ops, sessions, crops, img_path, defect_crops=No
         pos = f"X {r['x']:,.1f}<br>Y {r['y']:,.1f}" if r["x"] is not None else "no position<br><i>whole image</i>"
         tds = []
         for ci, op in enumerate(all_ops):
+            extra = "".join(f"<div class=dc><img src='{uri(c)}' data-full='1' alt='{H.escape(lb)}'><div class=meta>{H.escape(lb)}</div></div>"
+                            for lb, c in op_defect_crops.get((ci, ri), []))
             if (ci, ri) in crops:
                 u = uri(crops[(ci, ri)])
-                tds.append(f"<td><img src='{u}' data-full='1' alt='{op}'></td>")
+                tds.append(f"<td><img src='{u}' data-full='1' alt='{op}'>{extra}</td>")
+            elif extra:
+                tds.append(f"<td>{extra}</td>")
             elif not img_path.get((op, r["side"])):
                 tds.append("<td class=na>no image</td>")
             else:
@@ -297,7 +302,7 @@ td.lbl{{text-align:left;min-width:150px;position:sticky;left:0;background:#fff;z
 th:first-child{{left:0;z-index:3;position:sticky}}
 .op{{font-size:16px;font-weight:600}}.meta{{font-size:11px;color:#6b7280;font-weight:400}}
 .tag{{display:inline-block;background:#dc2626;color:#fff;border-radius:4px;padding:1px 8px;font-weight:600}}
-.pos{{font-family:Consolas,monospace;margin:6px 0 2px}}.na{{color:#9ca3af;font-size:12px}}.dc{{position:relative;width:{THUMB + 40}px;margin:0 auto}}.dc+.dc{{margin-top:6px}}
+.pos{{font-family:Consolas,monospace;margin:6px 0 2px}}.na{{color:#9ca3af;font-size:12px}}.dc{{position:relative;width:{THUMB + 40}px;margin:0 auto}}.dc+.dc,img+.dc{{margin-top:6px}}
 .dc .meta{{position:absolute;left:1px;right:1px;bottom:1px;padding:2px 4px;background:#000a;color:#fff;font-size:10px;pointer-events:none;border-radius:0 0 3px 3px}}
 img{{width:{THUMB + 40}px;height:auto;border:1px solid #d1d5db;border-radius:3px;cursor:zoom-in;display:block}}
 #lb{{display:none;position:fixed;inset:0;background:#000c;z-index:9;align-items:center;justify-content:center;cursor:zoom-out}}
@@ -474,9 +479,38 @@ def main():
             defect_crops.setdefault(ri, []).append((label, c))
     open_imgs.clear()
 
+    # other operations' own defect images (not the main frame), cropped at the 1003 coordinates when same size as the main image
+    op_defect_crops = {}
+    for (op, side), main_path in img_path.items():
+        if op == DEFECT_OP or (op, side) not in size_of:
+            continue
+        rot = op_rotated(op, side)
+        for p in pick_images(sessions[op], side, True):
+            if p == main_path:
+                continue
+            try:
+                lp = localize(p, cache_dir)
+                im = Image.open(lp)
+                if im.size != size_of[(op, side)]:
+                    print(f"WARN op {op} {Path(p).name} is {im.size}, not the op {op} frame size: not cropped")
+                    continue
+                im.load()
+            except Exception as e:
+                print(f"WARN op {op} defect image {Path(p).name}: {e}")
+                continue
+            label = re.sub(r"^.*?_P\d+_", "", Path(p).stem)
+            for ri, r in enumerate(rows):
+                if r["side"] != side or r["x"] is None:
+                    continue
+                x, y = to_other_op(r["x"], r["y"]) if rot else (r["x"], r["y"])
+                c = crop(im, x, y, half, a.um_per_px, a.flip_x, a.flip_y, not a.no_mark)
+                op_defect_crops.setdefault((all_ops.index(op), ri), []).append((label, c))
+            im.close()
+    print(f"Added {sum(len(v) for v in op_defect_crops.values())} extra defect-image crop(s) for other operations")
+
     if a.format == "html":
         out = a.output or f"Defect_TraceBack_{a.visual_id}.html"
-        write_html(out, a, rows, all_ops, sessions, crops, img_path, defect_crops)
+        write_html(out, a, rows, all_ops, sessions, crops, img_path, defect_crops, op_defect_crops)
         print(f"Saved {out}: {len(rows)} rows x {len(all_ops)} operations")
         return
 
