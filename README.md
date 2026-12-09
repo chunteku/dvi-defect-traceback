@@ -13,11 +13,17 @@ Questions, bug reports and new product requests: contact the author. The author 
 3. `python defect_traceback.py` (or `python defect_traceback.py D6EB055800012`)
 
 Output: `Defect_TraceBack_<visual_id>.html` (self-contained). Columns: 1003 first, then newest to oldest.
+Rows: each 1003 defect is a block of sub-rows, one per image frame (`FRAME1`, `FRAME6`, ..., then `COLOR`), so the same
+frame lines up across all operations. A cell is "–" when an operation has no such image. Every defect-specific image
+(e.g. `FRAME6_SI-LGA-B-MI05-CONT-00` at 1003, `FRAME6_PP-LGA-B-MI95-CONT-00` at 7666) is cropped at the 1003
+coordinates and labelled with its frame name; several images of the same frame stack in the cell. Images whose size
+differs from that operation's main image are skipped (WARN in the log). Those operations have no positions of their
+own, so a crop only shows a defect if it is at the 1003 spot. The `xlsx` format has only the main image per operation.
 
 ## Requirements
-- Windows login with access to `ATD.ARIES` and the `\\ATDFILE1\DFM_IMAGE` share.
+- Windows login with access to `ATD.ARIES` and the `\\ATDFILE1\DFM_IMAGE` share (an expired Windows password gives ORA-01017 / WinError 1330).
 - SQLPathFinder installed at `~\My Programs\SQLPathFinder3` (its Oracle client and TNS config are used).
-- Images are copied to a local `image_cache/` first; the share is never modified.
+- Images (including the 1003 defect images) are copied to a local `image_cache/` first; the share is never modified. If the share is unreachable, an already cached copy is used.
 
 ## Options
 `--lot`, `--format xlsx`, `--box-px 400`, `--um-per-px 10`, `--flip-x`, `--flip-y`, `--ops`, `--input file.csv|xlsx`, `--sql file.txt`.
